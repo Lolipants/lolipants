@@ -286,5 +286,25 @@ void main() {
       expect(notes, contains('NOT sleeves'));
       expect(notes, contains('front-torso'));
     });
+
+    test('ai layer notes treat lower-body skirt/pants cleanly without sleeve warning', () {
+      const skirtTemplate = ConfiguratorTemplate(
+        id: 'womens_skirt_v1',
+        nameEn: "Women's skirt",
+        nameAr: 'تنورة',
+        garmentType: 'skirt',
+        regionTag: 'women',
+        sortOrder: 2,
+        requiredSlotKeys: ['silhouette'],
+        slots: [],
+      );
+
+      final notes = configuratorAiLayerNotesText(
+        template: skirtTemplate,
+        selections: const {},
+      );
+      expect(notes, contains('lower-body skirt'));
+      expect(notes, isNot(contains('has no sleeve slot')));
+    });
   });
 }

@@ -33,23 +33,30 @@ List<(String label, String value)> garmentTypesForGender(String gender) {
     case UserGenderPreference.men:
       return const [
         ('Thobe', 'thobe'),
+        ('Pants', 'pants'),
         ('Dress', 'dress'),
       ];
     case UserGenderPreference.women:
       return const [
         ('Abaya', 'abaya'),
         ('Dress', 'dress'),
+        ('Skirt', 'skirt'),
+        ('Pants', 'pants'),
       ];
     case UserGenderPreference.kids:
       return const [
         ("Children's", 'jalabiya'),
         ('Dress', 'dress'),
+        ('Skirt', 'skirt'),
+        ('Pants', 'pants'),
       ];
     default:
       return const [
         ('Abaya', 'abaya'),
         ('Thobe', 'thobe'),
         ('Dress', 'dress'),
+        ('Skirt', 'skirt'),
+        ('Pants', 'pants'),
       ];
   }
 }

@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { TAILOR_GARMENT_TYPES } from "./platformPricingDefaults";
 import {
   computeTailorQuote,
   resolveDeliveryFee,
@@ -11,12 +12,25 @@ describe("resolveGarmentPriceRow", () => {
   const rows = [
     { garment_type: "thobe", fabric_quality: "standard", base_price: 300, fabric_fee: 50 },
     { garment_type: "thobe", fabric_quality: "*", base_price: 280, fabric_fee: 40 },
+    { garment_type: "trousers", fabric_quality: "standard", base_price: 240, fabric_fee: 55 },
+    { garment_type: "skirt", fabric_quality: "standard", base_price: 260, fabric_fee: 55 },
     { garment_type: "*", fabric_quality: "*", base_price: 200, fabric_fee: 30 },
   ];
 
   it("prefers exact garment and fabric match", () => {
     const hit = resolveGarmentPriceRow(rows, "thobe", "standard");
     expect(hit?.base_price).toBe(300);
+  });
+
+  it("resolves pants via trousers alias when plan uses trousers", () => {
+    const hit = resolveGarmentPriceRow(rows, "pants", "standard");
+    expect(hit?.garment_type).toBe("trousers");
+    expect(hit?.base_price).toBe(240);
+  });
+
+  it("resolves skirt directly", () => {
+    const hit = resolveGarmentPriceRow(rows, "skirt", "standard");
+    expect(hit?.base_price).toBe(260);
   });
 
   it("falls back to wildcard fabric", () => {
@@ -27,6 +41,15 @@ describe("resolveGarmentPriceRow", () => {
   it("falls back to global wildcard", () => {
     const hit = resolveGarmentPriceRow(rows, "abaya", "premium");
     expect(hit?.base_price).toBe(200);
+  });
+});
+
+describe("TAILOR_GARMENT_TYPES", () => {
+  it("includes skirt, pants, trousers, and dress", () => {
+    expect(TAILOR_GARMENT_TYPES).toContain("skirt");
+    expect(TAILOR_GARMENT_TYPES).toContain("pants");
+    expect(TAILOR_GARMENT_TYPES).toContain("trousers");
+    expect(TAILOR_GARMENT_TYPES).toContain("dress");
   });
 });
 

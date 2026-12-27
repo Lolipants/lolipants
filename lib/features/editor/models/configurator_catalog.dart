@@ -144,6 +144,13 @@ class ConfiguratorOption {
     return null;
   }
 
+  /// True when this option has either a remote CDN URL or bundled asset path.
+  bool get hasImageAsset {
+    final url = assetUrl?.trim();
+    if (url != null && url.startsWith('http')) return true;
+    return bundledAssetPath != null;
+  }
+
   int get layerZ {
     final z = metadata['layerZ'];
     if (z is int) return z;

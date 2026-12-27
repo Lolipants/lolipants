@@ -398,15 +398,22 @@ bool _isOverlaySlot(ConfiguratorSlot slot) {
   return slot.slotKey.contains('overlay') || slot.slotKey.contains('chest');
 }
 
+const _lowerBodyGarmentTypes = {'skirt', 'pants', 'trousers'};
+
 /// Explicit layer semantics for AI look generation (sleeves vs chest overlays).
 String configuratorAiLayerNotesText({
   required ConfiguratorTemplate template,
   required ConfiguratorSelections selections,
 }) {
+  final isLowerBody =
+      _lowerBodyGarmentTypes.contains(template.garmentType.toLowerCase());
   final lines = <String>[
     'AI layer interpretation (critical — do not misread preview overlays):',
     '- Preview PNG layers are flat composited graphics, not separate physical parts.',
-    '- CHEST / OVERLAY panels are front-torso decorations ONLY — never extend them down the arms as sleeves.',
+    if (isLowerBody)
+      '- Focus the tailored garment design on the lower-body ${template.garmentType} slots; pair the upper body only with a clean neutral base layer.'
+    else
+      '- CHEST / OVERLAY panels are front-torso decorations ONLY — never extend them down the arms as sleeves.',
   ];
 
   final suppressed = suppressedSlotKeysFor(
@@ -454,7 +461,7 @@ String configuratorAiLayerNotesText({
     }
   }
 
-  if (!anySleeveSlot) {
+  if (!anySleeveSlot && !isLowerBody) {
     lines.add(
       '- This template has no sleeve slot — do not add sleeves unless explicitly shown in the preview.',
     );

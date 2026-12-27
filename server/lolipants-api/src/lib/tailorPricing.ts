@@ -41,17 +41,24 @@ function normalizeKey(value: string | null | undefined): string {
   return (value ?? "").trim().toLowerCase();
 }
 
-/** Resolves garment/fabric row with wildcard fallbacks. */
+const GARMENT_PRICE_ALIASES: Record<string, string> = {
+  pants: "trousers",
+  trousers: "pants",
+};
+
+/** Resolves garment/fabric row with alias and wildcard fallbacks. */
 export function resolveGarmentPriceRow(
   rows: GarmentPriceRow[],
   garmentType: string,
   fabricQuality: string,
 ): GarmentPriceRow | null {
   const garment = normalizeKey(garmentType) || "thobe";
+  const alias = GARMENT_PRICE_ALIASES[garment];
   const fabric = normalizeKey(fabricQuality) || "standard";
   const keys = [
     `${garment}|${fabric}`,
     `${garment}|*`,
+    ...(alias ? [`${alias}|${fabric}`, `${alias}|*`] : []),
     `*|${fabric}`,
     `*|*`,
   ];

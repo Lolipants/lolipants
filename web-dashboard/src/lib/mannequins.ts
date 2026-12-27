@@ -88,7 +88,15 @@ export function inferGenderLane(values: Array<unknown>): MannequinGenderLane {
     .map(String)
     .join(" ")
     .toLowerCase();
-  if (text.includes("men") || text.includes("male") || text.includes("thobe")) {
+  const hasMen =
+    /\b(men|mens|male|thobe|bisht|kandura|dishdasha)\b/.test(text) ||
+    text.includes("mens_") ||
+    text.includes("_mens");
+  const hasWomen =
+    /\b(women|womens|female|abaya|dress|skirt|kaftan|jalabiya|bridesmaid|wedding)\b/.test(text) ||
+    text.includes("womens_") ||
+    text.includes("_womens");
+  if (hasMen && !hasWomen) {
     return "men";
   }
   return "women";

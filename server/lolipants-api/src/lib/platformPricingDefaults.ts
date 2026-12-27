@@ -34,6 +34,9 @@ export function normalizeCityKey(city: string): string {
 export const TAILOR_GARMENT_TYPES = [
   "thobe",
   "abaya",
+  "dress",
+  "skirt",
+  "pants",
   "bisht",
   "jubbah",
   "kaftan",
