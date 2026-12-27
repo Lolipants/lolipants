@@ -46,6 +46,42 @@ const UPLOADABLE_RESOURCES = new Set([
 
 const MAX_ADMIN_IMAGE_BYTES = 8 * 1024 * 1024;
 
+const DESIGN_CATALOG_GARMENT_OPTIONS = [
+  "abaya",
+  "dress",
+  "skirt",
+  "pants",
+  "long_sleeve",
+  "short_sleeve",
+  "sleeve",
+  "bodice",
+  "collar",
+  "thobe",
+  "shirt",
+  "jacket",
+  "suit",
+  "kaftan",
+  "bisht",
+  "jubbah",
+  "kandura",
+  "tshirt",
+  "polo",
+  "hoodie",
+  "trousers",
+  "jumpsuit",
+] as const;
+
+const DESIGN_CATALOG_CATEGORY_SUGGESTIONS = [
+  "Traditional — Gulf",
+  "Levant & Iraq",
+  "Maghreb",
+  "Modern",
+  "Casual — Tees, hoodies & trousers",
+  "Skirts",
+  "Pants",
+  "Admin uploads",
+] as const;
+
 type CmsFormState = {
   id: string;
   labelEn: string;
@@ -79,7 +115,7 @@ const emptyForm: CmsFormState = {
 };
 
 export default function AdminCmsPage() {
-  const { t } = useI18n();
+  const { t, td } = useI18n();
   const [resource, setResource] = useState(RESOURCES[0]);
   const [rows, setRows] = useState<Record<string, unknown>[]>([]);
   const [slots, setSlots] = useState<Record<string, unknown>[]>([]);
@@ -245,7 +281,7 @@ export default function AdminCmsPage() {
       labelEn: String(row.label_en ?? row.name_en ?? row.labelEn ?? ""),
       labelAr: String(row.label_ar ?? row.name_ar ?? row.labelAr ?? ""),
       name: String(row.name ?? row.name_en ?? ""),
-      category: String(row.category ?? ""),
+      category: String(row.category ?? row.section_title ?? ""),
       garmentType: String(row.garment_type ?? ""),
       genderLane: lane,
       sortOrder: String(row.sort_order ?? ""),
@@ -299,6 +335,37 @@ export default function AdminCmsPage() {
               </Select>
               <Input placeholder={t("admin.cms.optionKey")} value={form.optionKey} onChange={(e) => updateForm({ optionKey: e.target.value })} />
               <Textarea placeholder={t("admin.cms.metadataJson")} value={form.metadataJson} onChange={(e) => updateForm({ metadataJson: e.target.value })} className="min-h-24 md:col-span-2" />
+            </>
+          ) : resource === "design-catalog" ? (
+            <>
+              <Select
+                value={form.garmentType}
+                onChange={(e) => updateForm({ garmentType: e.target.value, name: e.target.value })}
+              >
+                <option value="">{t("admin.cms.selectGarmentType")}</option>
+                {DESIGN_CATALOG_GARMENT_OPTIONS.map((g) => (
+                  <option key={g} value={g}>
+                    {td("garments", g)}
+                  </option>
+                ))}
+                {form.garmentType &&
+                  !(DESIGN_CATALOG_GARMENT_OPTIONS as readonly string[]).includes(
+                    form.garmentType,
+                  ) && (
+                    <option value={form.garmentType}>{form.garmentType}</option>
+                  )}
+              </Select>
+              <Input
+                list="design-catalog-categories"
+                placeholder={t("admin.cms.category")}
+                value={form.category}
+                onChange={(e) => updateForm({ category: e.target.value })}
+              />
+              <datalist id="design-catalog-categories">
+                {DESIGN_CATALOG_CATEGORY_SUGGESTIONS.map((cat) => (
+                  <option key={cat} value={cat} />
+                ))}
+              </datalist>
             </>
           ) : (
             <>
