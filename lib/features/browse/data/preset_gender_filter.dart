@@ -4,8 +4,8 @@ import 'package:lolipants/features/browse/data/region_presets.dart';
 /// Garment types per browse category slug (shared with category screens).
 const Map<String, List<String>> kBrowseCategoryGarmentTypes = {
   'men': ['thobe', 'bisht', 'kandura', 'dishdasha', 'jubbah', 'suit', 'coat'],
-  'women': ['abaya', 'kaftan', 'dress', 'jalabiya', 'skirt'],
-  'kids': ['dishdasha', 'kandura', 'thobe', 'dress', 'jalabiya', 'skirt', 'pants', 'trousers'],
+  'women': ['abaya', 'kaftan', 'dress', 'jalabiya'],
+  'kids': ['dishdasha', 'kandura', 'thobe', 'dress', 'jalabiya'],
 };
 
 /// Extra garment types treated as women's when not explicitly men's.
@@ -13,20 +13,11 @@ const Set<String> kWomensExtendedGarmentTypes = {
   'djellaba',
   'gandoura',
   'jumpsuit',
-  'skirt',
-};
-
-/// Garment types shared across men's and women's lanes unless prefixed by id.
-const Set<String> kUnisexGarmentTypes = {
-  'pants',
-  'trousers',
 };
 
 /// Returns true when [preset] belongs to the men's lane.
 bool isMensStylePreset(RegionStylePreset preset) {
-  if (preset.id.startsWith('womens_')) return false;
   if (preset.id.startsWith('mens_')) return true;
-  if (kUnisexGarmentTypes.contains(preset.garmentType)) return true;
   final men = kBrowseCategoryGarmentTypes[UserGenderPreference.men]!;
   if (men.contains(preset.garmentType)) return true;
   if (preset.isCasualStyle) {
@@ -38,8 +29,6 @@ bool isMensStylePreset(RegionStylePreset preset) {
 /// Returns true when [preset] belongs to the women's lane.
 bool isWomensStylePreset(RegionStylePreset preset) {
   if (preset.id.startsWith('mens_')) return false;
-  if (preset.id.startsWith('womens_')) return true;
-  if (kUnisexGarmentTypes.contains(preset.garmentType)) return true;
   if (isMensStylePreset(preset)) return false;
   final women = kBrowseCategoryGarmentTypes[UserGenderPreference.women]!;
   if (women.contains(preset.garmentType)) return true;
@@ -47,7 +36,6 @@ bool isWomensStylePreset(RegionStylePreset preset) {
   if (preset.isCasualStyle &&
       (preset.garmentType == 'dress' ||
           preset.garmentType == 'jumpsuit' ||
-          preset.garmentType == 'skirt' ||
           preset.id == 'casual_denim')) {
     return true;
   }

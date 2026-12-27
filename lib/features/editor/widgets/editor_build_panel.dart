@@ -468,7 +468,6 @@ class _OptionStrip extends StatelessWidget {
           itemBuilder: (context, index) {
             final opt = options[index];
             final selected = selectedOptionId == opt.id;
-            final skipLayer = opt.metadata['skipLayerRender'] == true;
             return EditorCompactThumbCard(
               label: localizedLabel(
                 locale,
@@ -477,27 +476,17 @@ class _OptionStrip extends StatelessWidget {
               ),
               selected: selected,
               onTap: () => onPick(opt.id),
-              image: opt.hasImageAsset
-                  ? ConfiguratorOptionImage(
-                      option: opt,
-                      tintColor: resolveOptionTintColor(
-                        option: opt,
-                        template: template,
-                        primaryColour: primaryColour,
-                        accentColour: accentColour,
-                      ),
-                      fit: BoxFit.contain,
-                      alignment: Alignment.center,
-                    )
-                  : Center(
-                      child: Icon(
-                        skipLayer
-                            ? Icons.layers_clear_outlined
-                            : Icons.checkroom_outlined,
-                        size: 28,
-                        color: selected ? AppColors.gold : AppColors.fog,
-                      ),
-                    ),
+              image: ConfiguratorOptionImage(
+                option: opt,
+                tintColor: resolveOptionTintColor(
+                  option: opt,
+                  template: template,
+                  primaryColour: primaryColour,
+                  accentColour: accentColour,
+                ),
+                fit: BoxFit.contain,
+                alignment: Alignment.center,
+              ),
             );
           },
         );

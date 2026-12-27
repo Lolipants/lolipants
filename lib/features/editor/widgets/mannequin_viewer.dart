@@ -231,11 +231,6 @@ class _MannequinPainter extends CustomPainter {
     switch (garmentType.toLowerCase()) {
       case 'abaya':
         _paintAbaya(canvas, size, fillPaint, accentPaint, outlinePaint, gloss);
-      case 'skirt':
-        _paintSkirt(canvas, size, fillPaint, accentPaint, outlinePaint, gloss);
-      case 'pants':
-      case 'trousers':
-        _paintPants(canvas, size, fillPaint, accentPaint, outlinePaint, gloss);
       case 'bisht':
         _paintThobe(canvas, size, fillPaint, accentPaint, outlinePaint, gloss);
         _paintBishtCloak(
@@ -462,88 +457,6 @@ class _MannequinPainter extends CustomPainter {
     canvas.drawRRect(trouserRight, fill);
     canvas.drawRRect(trouserLeft, outline);
     canvas.drawRRect(trouserRight, outline);
-  }
-
-  void _paintSkirt(
-    Canvas canvas,
-    Size size,
-    Paint fill,
-    Paint accent,
-    Paint outline,
-    double gloss,
-  ) {
-    fill.color = primaryColour;
-    final skirtPath = Path()
-      ..moveTo(size.width * 0.35, size.height * 0.48)
-      ..lineTo(size.width * 0.65, size.height * 0.48)
-      ..lineTo(size.width * 0.78, size.height * 0.88)
-      ..lineTo(size.width * 0.22, size.height * 0.88)
-      ..close();
-    canvas.drawPath(skirtPath, fill);
-    _paintFabricLighting(canvas, size, skirtPath, gloss: gloss);
-    canvas.drawPath(skirtPath, outline);
-    canvas.drawLine(
-      Offset(size.width * 0.35, size.height * 0.49),
-      Offset(size.width * 0.65, size.height * 0.49),
-      accent,
-    );
-  }
-
-  void _paintPants(
-    Canvas canvas,
-    Size size,
-    Paint fill,
-    Paint accent,
-    Paint outline,
-    double gloss,
-  ) {
-    fill.color = primaryColour;
-    final waistband = RRect.fromRectAndRadius(
-      Rect.fromLTRB(
-        size.width * 0.34,
-        size.height * 0.46,
-        size.width * 0.66,
-        size.height * 0.54,
-      ),
-      const Radius.circular(6),
-    );
-    final legLeft = RRect.fromRectAndRadius(
-      Rect.fromLTRB(
-        size.width * 0.34,
-        size.height * 0.52,
-        size.width * 0.48,
-        size.height * 0.9,
-      ),
-      const Radius.circular(8),
-    );
-    final legRight = RRect.fromRectAndRadius(
-      Rect.fromLTRB(
-        size.width * 0.52,
-        size.height * 0.52,
-        size.width * 0.66,
-        size.height * 0.9,
-      ),
-      const Radius.circular(8),
-    );
-    canvas.drawRRect(waistband, fill);
-    canvas.drawRRect(legLeft, fill);
-    canvas.drawRRect(legRight, fill);
-    _paintFabricLighting(
-      canvas,
-      size,
-      Path()
-        ..addRRect(legLeft)
-        ..addRRect(legRight),
-      gloss: gloss,
-    );
-    canvas.drawRRect(waistband, outline);
-    canvas.drawRRect(legLeft, outline);
-    canvas.drawRRect(legRight, outline);
-    canvas.drawLine(
-      Offset(size.width * 0.35, size.height * 0.48),
-      Offset(size.width * 0.65, size.height * 0.48),
-      accent,
-    );
   }
 
   void _paintSleeves(

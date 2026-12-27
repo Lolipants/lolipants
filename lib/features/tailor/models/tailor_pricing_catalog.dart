@@ -152,9 +152,6 @@ class TailorPricingCatalog {
 const kTailorGarmentTypes = [
   'thobe',
   'abaya',
-  'dress',
-  'skirt',
-  'pants',
   'bisht',
   'jubbah',
   'kaftan',

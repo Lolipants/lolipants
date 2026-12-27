@@ -151,8 +151,6 @@ const Set<String> kCasualGarmentTypes = {
   'hoodie',
   'longsleeve',
   'trousers',
-  'pants',
-  'skirt',
 };
 
 /// Catalogue subsection for the editor Designs strip.
@@ -394,12 +392,6 @@ String garmentTypeFromCatalogDesignPath(String assetPath) {
   }
   if (p.contains('design_casual_trousers_') || p.contains('_trousers_')) {
     return 'trousers';
-  }
-  if (p.contains('design_casual_pants_') || p.contains('_pants_')) {
-    return 'pants';
-  }
-  if (p.contains('design_casual_skirt_') || p.contains('_skirt_')) {
-    return 'skirt';
   }
   if (p.contains('design_casual_polo_') || p.contains('_polo_')) {
     return 'polo';

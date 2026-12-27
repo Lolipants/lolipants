@@ -859,72 +859,11 @@ const CONFIGURATOR_RESOURCES: Record<
   },
 };
 
-const CONFIGURATOR_ID_PATTERN = /^[a-z0-9][a-z0-9_-]{1,63}$/;
-
-function normalizeConfiguratorFields(
-  resource: string,
-  body: Record<string, unknown>,
-): { ok: true; data: Record<string, unknown> } | { ok: false; message: string } {
-  const data: Record<string, unknown> = { ...body };
-  if (resource === "configurator_templates" && "required_slot_keys" in data) {
-    const raw = data.required_slot_keys;
-    if (Array.isArray(raw)) {
-      data.required_slot_keys = JSON.stringify(
-        raw.map((v) => String(v).trim()).filter((s) => s.length > 0),
-      );
-    } else if (typeof raw === "string") {
-      const trimmed = raw.trim();
-      if (trimmed.length === 0) {
-        data.required_slot_keys = null;
-      } else {
-        try {
-          const parsed = JSON.parse(trimmed) as unknown;
-          if (!Array.isArray(parsed)) {
-            return { ok: false, message: "required_slot_keys must be a JSON array" };
-          }
-          data.required_slot_keys = JSON.stringify(
-            parsed.map((v) => String(v).trim()).filter((s) => s.length > 0),
-          );
-        } catch {
-          return { ok: false, message: "required_slot_keys must be valid JSON" };
-        }
-      }
-    }
-  }
-  if (resource === "configurator_options" && "metadata_json" in data) {
-    const raw = data.metadata_json;
-    if (raw !== null && typeof raw === "object" && !Array.isArray(raw)) {
-      data.metadata_json = JSON.stringify(raw);
-    } else if (typeof raw === "string") {
-      const trimmed = raw.trim();
-      if (trimmed.length === 0) {
-        data.metadata_json = null;
-      } else {
-        try {
-          const parsed = JSON.parse(trimmed) as unknown;
-          if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
-            return { ok: false, message: "metadata_json must be a JSON object" };
-          }
-          data.metadata_json = JSON.stringify(parsed);
-        } catch {
-          return { ok: false, message: "metadata_json must be valid JSON" };
-        }
-      }
-    }
-  }
-  return { ok: true, data };
-}
-
-function isUniqueConstraintError(err: unknown): boolean {
-  const msg = err instanceof Error ? err.message : String(err);
-  return /unique constraint/i.test(msg);
-}
-
 adminRoutes.get(
   "/cms/configurator/:resource",
   requireAdmin(AdminScopes.cms),
   async (c) => {
-    const resource = c.req.param("resource") ?? "";
+    const resource = c.req.param("resource");
     const cfg = CONFIGURATOR_RESOURCES[resource];
     if (!cfg) return apiError(c, 404, "UNKNOWN_RESOURCE", "Unknown configurator resource");
 
@@ -947,17 +886,6 @@ adminRoutes.get(
         .all();
       return c.json(results);
     }
-    if (resource === "configurator_options" && templateId.length > 0) {
-      const { results } = await c.env.DB.prepare(
-        `SELECT o.* FROM configurator_options o
-         INNER JOIN configurator_slots s ON s.id = o.slot_id
-         WHERE s.template_id = ?
-         ORDER BY s.sort_order ASC, o.sort_order ASC LIMIT 500`,
-      )
-        .bind(templateId)
-        .all();
-      return c.json(results);
-    }
 
     const { results } = await c.env.DB.prepare(
       `SELECT * FROM ${cfg.table} ORDER BY sort_order ASC, created_at DESC LIMIT 500`,
@@ -970,48 +898,24 @@ adminRoutes.post(
   "/cms/configurator/:resource",
   requireAdmin(AdminScopes.cms),
   async (c) => {
-    const resource = c.req.param("resource") ?? "";
+    const resource = c.req.param("resource");
     const cfg = CONFIGURATOR_RESOURCES[resource];
     if (!cfg) return apiError(c, 404, "UNKNOWN_RESOURCE", "Unknown configurator resource");
-    const rawBody = (await c.req.json().catch(() => ({}))) as Record<string, unknown>;
-    const normalized = normalizeConfiguratorFields(resource, rawBody);
-    if (!normalized.ok) {
-      return apiError(c, 400, "INVALID_JSON", normalized.message);
-    }
-    const body = normalized.data;
+    const body = (await c.req.json().catch(() => ({}))) as Record<string, unknown>;
     for (const field of cfg.required) {
       if (!body[field] || String(body[field]).trim().length === 0) {
         return apiError(c, 400, "FIELD_REQUIRED", `${field} is required`);
       }
     }
-    let id = uuidv4();
-    if (typeof body.id === "string" && body.id.trim().length > 0) {
-      const requestedId = body.id.trim();
-      if (!CONFIGURATOR_ID_PATTERN.test(requestedId)) {
-        return apiError(
-          c,
-          400,
-          "INVALID_ID",
-          "id must be 2-64 lowercase letters, digits, dashes, or underscores",
-        );
-      }
-      id = requestedId;
-    }
+    const id = uuidv4();
     const cols = ["id", ...cfg.columns.filter((col) => col in body)];
     const values = [id, ...cols.slice(1).map((col) => body[col])];
     const placeholders = cols.map(() => "?").join(", ");
-    try {
-      await c.env.DB.prepare(
-        `INSERT INTO ${cfg.table} (${cols.join(", ")}) VALUES (${placeholders})`,
-      )
-        .bind(...(values as Array<string | number | null>))
-        .run();
-    } catch (err) {
-      if (isUniqueConstraintError(err)) {
-        return apiError(c, 409, "DUPLICATE_RECORD", "A configurator row with that id or key already exists");
-      }
-      throw err;
-    }
+    await c.env.DB.prepare(
+      `INSERT INTO ${cfg.table} (${cols.join(", ")}) VALUES (${placeholders})`,
+    )
+      .bind(...(values as Array<string | number | null>))
+      .run();
     const row = await c.env.DB.prepare(`SELECT * FROM ${cfg.table} WHERE id = ?`)
       .bind(id)
       .first<Record<string, unknown>>();
@@ -1023,16 +927,11 @@ adminRoutes.patch(
   "/cms/configurator/:resource/:id",
   requireAdmin(AdminScopes.cms),
   async (c) => {
-    const resource = c.req.param("resource") ?? "";
+    const resource = c.req.param("resource");
     const cfg = CONFIGURATOR_RESOURCES[resource];
     if (!cfg) return apiError(c, 404, "UNKNOWN_RESOURCE", "Unknown configurator resource");
-    const id = c.req.param("id") ?? "";
-    const rawBody = (await c.req.json().catch(() => ({}))) as Record<string, unknown>;
-    const normalized = normalizeConfiguratorFields(resource, rawBody);
-    if (!normalized.ok) {
-      return apiError(c, 400, "INVALID_JSON", normalized.message);
-    }
-    const body = normalized.data;
+    const id = c.req.param("id");
+    const body = (await c.req.json().catch(() => ({}))) as Record<string, unknown>;
     const setClauses: string[] = [];
     const bindings: Array<string | number | null> = [];
     for (const col of cfg.columns) {
@@ -1049,22 +948,12 @@ adminRoutes.patch(
     }
     bindings.push(id);
     const table = cfg.table;
-    try {
-      await c.env.DB.prepare(`UPDATE ${table} SET ${setClauses.join(", ")} WHERE id = ?`)
-        .bind(...bindings)
-        .run();
-    } catch (err) {
-      if (isUniqueConstraintError(err)) {
-        return apiError(c, 409, "DUPLICATE_RECORD", "A configurator row with that key already exists");
-      }
-      throw err;
-    }
+    await c.env.DB.prepare(`UPDATE ${table} SET ${setClauses.join(", ")} WHERE id = ?`)
+      .bind(...bindings)
+      .run();
     const row = await c.env.DB.prepare(`SELECT * FROM ${table} WHERE id = ?`)
       .bind(id)
       .first<Record<string, unknown>>();
-    if (!row) {
-      return apiError(c, 404, "NOT_FOUND", "Configurator row not found");
-    }
     return c.json(row);
   },
 );
@@ -1073,10 +962,10 @@ adminRoutes.delete(
   "/cms/configurator/:resource/:id",
   requireAdmin(AdminScopes.cms),
   async (c) => {
-    const resource = c.req.param("resource") ?? "";
+    const resource = c.req.param("resource");
     const cfg = CONFIGURATOR_RESOURCES[resource];
     if (!cfg) return apiError(c, 404, "UNKNOWN_RESOURCE", "Unknown configurator resource");
-    const id = c.req.param("id") ?? "";
+    const id = c.req.param("id");
     await c.env.DB.prepare(`DELETE FROM ${cfg.table} WHERE id = ?`).bind(id).run();
     return c.json({ deleted: true, id });
   },

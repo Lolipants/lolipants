@@ -23,8 +23,6 @@ String? garmentTypeFromCatalogDesignPathName(String path) {
   if (p.contains('hoodie')) return 'hoodie';
   if (p.contains('longsleeve')) return 'longsleeve';
   if (p.contains('trousers')) return 'trousers';
-  if (p.contains('pants')) return 'pants';
-  if (p.contains('skirt')) return 'skirt';
   if (p.contains('_tee_')) return 'tshirt';
   if (p.contains('_polo_')) return 'polo';
   return null;
@@ -40,13 +38,11 @@ bool garmentTypeMatchesGenderLane(String garmentType, String gender) {
 
   switch (gender) {
     case UserGenderPreference.men:
-      return men.contains(garmentType) ||
-          kUnisexGarmentTypes.contains(garmentType);
+      return men.contains(garmentType);
     case UserGenderPreference.women:
       if (men.contains(garmentType) && garmentType != 'coat') return false;
       return women.contains(garmentType) ||
-          kWomensExtendedGarmentTypes.contains(garmentType) ||
-          kUnisexGarmentTypes.contains(garmentType);
+          kWomensExtendedGarmentTypes.contains(garmentType);
     case UserGenderPreference.kids:
       return kids.contains(garmentType) || garmentType == 'jumpsuit';
     default:
