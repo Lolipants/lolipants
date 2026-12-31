@@ -151,6 +151,16 @@ class ConfiguratorOption {
     return 0;
   }
 
+  /// Optional fit adjustment saved by the dashboard's mannequin preview.
+  double get layerScale =>
+      _asDouble(metadata['layerScale'], 1).clamp(0.5, 1.6).toDouble();
+
+  /// Normalized canvas offsets; positive X is right and positive Y is down.
+  double get layerOffsetX =>
+      _asDouble(metadata['layerOffsetX'], 0).clamp(-0.3, 0.3).toDouble();
+  double get layerOffsetY =>
+      _asDouble(metadata['layerOffsetY'], 0).clamp(-0.3, 0.3).toDouble();
+
   ConfiguratorTintRole get tintRole => parseTintRole(metadata);
 
   /// Whether this option accepts tint when [template] has tinting enabled.
@@ -257,4 +267,9 @@ int _asInt(dynamic v) {
   if (v is int) return v;
   if (v is num) return v.toInt();
   return 0;
+}
+
+double _asDouble(dynamic value, double fallback) {
+  if (value is num) return value.toDouble();
+  return double.tryParse(value?.toString() ?? '') ?? fallback;
 }

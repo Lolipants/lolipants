@@ -17,6 +17,10 @@ export function MannequinAssetPreview({
   uploadConfirmed,
   uploading,
   layerPreview = false,
+  layerScale = 1,
+  layerOffsetX = 0,
+  layerOffsetY = 0,
+  onLayerTransformChange,
   mannequins = fallbackMannequins,
 }: {
   file: File | null;
@@ -30,6 +34,10 @@ export function MannequinAssetPreview({
   uploadConfirmed?: boolean;
   uploading?: boolean;
   layerPreview?: boolean;
+  layerScale?: number;
+  layerOffsetX?: number;
+  layerOffsetY?: number;
+  onLayerTransformChange?: (transform: { scale: number; offsetX: number; offsetY: number }) => void;
 }) {
   const { t } = useI18n();
   const [objectUrl, setObjectUrl] = useState("");
@@ -99,9 +107,15 @@ export function MannequinAssetPreview({
             alt={t("preview.selectedUploadAlt")}
             className={
               layerPreview
-                ? "absolute bottom-0 left-1/2 z-10 h-full w-auto max-w-none -translate-x-1/2"
+                ? "absolute bottom-0 z-10 h-full w-auto max-w-none"
                 : "relative z-10 h-full max-w-[72%] object-contain object-bottom"
             }
+            style={layerPreview ? {
+              left: `calc(50% + ${layerOffsetX}%)`,
+              bottom: `${-layerOffsetY}%`,
+              transform: `translateX(-50%) scale(${layerScale})`,
+              transformOrigin: "center center",
+            } : undefined}
           />
         ) : (
           <div className="relative z-10 rounded border border-dashed border-zinc-700 px-4 py-3 text-sm text-zinc-500">
@@ -109,6 +123,25 @@ export function MannequinAssetPreview({
           </div>
         )}
       </div>
+      {layerPreview && onLayerTransformChange && hasPreview && (
+        <div className="mt-3 grid gap-3 rounded-lg border border-zinc-800 bg-zinc-900/60 p-3">
+          <div className="flex items-center justify-between gap-3">
+            <p className="text-xs font-medium text-zinc-200">{t("preview.layerFit")}</p>
+            <button
+              type="button"
+              onClick={() => onLayerTransformChange({ scale: 1, offsetX: 0, offsetY: 0 })}
+              disabled={uploading}
+              className="text-xs text-amber-400 disabled:opacity-50"
+            >
+              {t("preview.resetFit")}
+            </button>
+          </div>
+          <p className="text-xs text-zinc-500">{t("preview.layerFitHint")}</p>
+          <FitSlider label={t("preview.layerSize")} value={Math.round(layerScale * 100)} min={50} max={160} unit="%" disabled={uploading} onChange={(scale) => onLayerTransformChange({ scale: scale / 100, offsetX: layerOffsetX, offsetY: layerOffsetY })} />
+          <FitSlider label={t("preview.layerHorizontal")} value={layerOffsetX} min={-30} max={30} unit="%" disabled={uploading} onChange={(offsetX) => onLayerTransformChange({ scale: layerScale, offsetX, offsetY: layerOffsetY })} />
+          <FitSlider label={t("preview.layerVertical")} value={layerOffsetY} min={-30} max={30} unit="%" disabled={uploading} onChange={(offsetY) => onLayerTransformChange({ scale: layerScale, offsetX: layerOffsetX, offsetY })} />
+        </div>
+      )}
       <div className="mt-3 flex flex-wrap items-center gap-2">
         <label
           htmlFor={inputId}
@@ -154,6 +187,41 @@ export function MannequinAssetPreview({
         )}
       </div>
     </div>
+  );
+}
+
+function FitSlider({
+  label,
+  value,
+  min,
+  max,
+  unit,
+  disabled,
+  onChange,
+}: {
+  label: string;
+  value: number;
+  min: number;
+  max: number;
+  unit: string;
+  disabled?: boolean;
+  onChange: (value: number) => void;
+}) {
+  return (
+    <label className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 text-xs text-zinc-300">
+      <span>{label}</span>
+      <span className="tabular-nums text-zinc-400">{value}{unit}</span>
+      <input
+        type="range"
+        min={min}
+        max={max}
+        step={1}
+        value={value}
+        disabled={disabled}
+        onChange={(event) => onChange(Number(event.currentTarget.value))}
+        className="col-span-2 w-full accent-amber-500"
+      />
+    </label>
   );
 }
 

@@ -105,6 +105,9 @@ type CmsFormState = {
   slotKey: string;
   optionKey: string;
   metadataJson: string;
+  layerScale: number;
+  layerOffsetX: number;
+  layerOffsetY: number;
   regionTag: string;
   requiredSlotKeysJson: string;
   imageUrl: string;
@@ -125,6 +128,9 @@ const emptyForm: CmsFormState = {
   slotKey: "",
   optionKey: "",
   metadataJson: "",
+  layerScale: 1,
+  layerOffsetX: 0,
+  layerOffsetY: 0,
   regionTag: "women",
   requiredSlotKeysJson: "",
   imageUrl: "",
@@ -301,6 +307,8 @@ export default function AdminCmsPage() {
       row.label_en,
       row.option_key,
     ]);
+    const metadataJson = String(row.metadata_json ?? "");
+    const layerTransform = readLayerTransform(metadataJson);
     setForm({
       id: String(row.id ?? ""),
       labelEn: String(row.label_en ?? row.name_en ?? row.title_en ?? row.labelEn ?? ""),
@@ -314,7 +322,8 @@ export default function AdminCmsPage() {
       templateId: String(row.template_id ?? ""),
       slotKey: String(row.slot_key ?? ""),
       optionKey: String(row.option_key ?? ""),
-      metadataJson: String(row.metadata_json ?? ""),
+      metadataJson,
+      ...layerTransform,
       regionTag: String(row.region_tag ?? "women"),
       requiredSlotKeysJson: String(row.required_slot_keys ?? ""),
       imageUrl: String(row.image_url ?? row.asset_url ?? ""),
@@ -471,6 +480,14 @@ export default function AdminCmsPage() {
             uploadConfirmed={!file && form.imageUrl.length > 0}
             uploading={uploading}
             layerPreview
+            layerScale={form.layerScale}
+            layerOffsetX={form.layerOffsetX}
+            layerOffsetY={form.layerOffsetY}
+            onLayerTransformChange={resource === "configurator_options" ? (transform) => updateForm({
+              layerScale: transform.scale,
+              layerOffsetX: transform.offsetX,
+              layerOffsetY: transform.offsetY,
+            }) : undefined}
           />
         ) : (
           <EmptyState title={t("admin.cms.noPreview")} description={t("admin.cms.noPreviewDescription")} />
@@ -578,6 +595,40 @@ function configuratorBody(resource: string, form: CmsFormState): Record<string, 
     label_en: form.labelEn,
     label_ar: form.labelAr,
     asset_url: form.imageUrl,
-    metadata_json: form.metadataJson,
+    metadata_json: (() => {
+      let metadata: Record<string, unknown> = {};
+      if (form.metadataJson.trim()) {
+        const parsed: unknown = JSON.parse(form.metadataJson);
+        if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+          throw new Error("Configurator metadata must be a JSON object.");
+        }
+        metadata = parsed as Record<string, unknown>;
+      }
+      return JSON.stringify({
+        ...metadata,
+        layerScale: form.layerScale,
+        layerOffsetX: form.layerOffsetX / 100,
+        layerOffsetY: form.layerOffsetY / 100,
+      });
+    })(),
   };
+}
+
+function readLayerTransform(metadataJson: string): Pick<CmsFormState, "layerScale" | "layerOffsetX" | "layerOffsetY"> {
+  try {
+    const metadata: unknown = metadataJson.trim() ? JSON.parse(metadataJson) : {};
+    if (!metadata || typeof metadata !== "object" || Array.isArray(metadata)) {
+      return { layerScale: 1, layerOffsetX: 0, layerOffsetY: 0 };
+    }
+    const values = metadata as Record<string, unknown>;
+    const numberOr = (value: unknown, fallback: number) =>
+      typeof value === "number" && Number.isFinite(value) ? value : fallback;
+    return {
+      layerScale: Math.max(0.5, Math.min(1.6, numberOr(values.layerScale, 1))),
+      layerOffsetX: Math.round(Math.max(-0.3, Math.min(0.3, numberOr(values.layerOffsetX, 0))) * 100),
+      layerOffsetY: Math.round(Math.max(-0.3, Math.min(0.3, numberOr(values.layerOffsetY, 0))) * 100),
+    };
+  } catch {
+    return { layerScale: 1, layerOffsetX: 0, layerOffsetY: 0 };
+  }
 }

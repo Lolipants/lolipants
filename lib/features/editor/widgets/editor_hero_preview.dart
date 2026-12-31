@@ -149,25 +149,44 @@ class _BuildComposeBody extends ConsumerWidget {
               ),
             for (final opt in layers)
               Positioned.fill(
-                child: template == null
-                    ? ConfiguratorOptionImage(
-                        option: opt,
-                        tintColor: null,
-                        fit: layerFit,
-                        alignment: layerAlign,
-                      )
-                    : FabricTexturedGarmentLayer(
-                        option: opt,
-                        template: template!,
-                        primaryColour: state.primaryColour,
-                        accentColour: state.accentColour,
-                        fabricProvider: fabricProvider,
-                        fit: layerFit,
-                        alignment: layerAlign,
-                      ),
+                child: _buildGarmentLayer(opt, template, fabricProvider, layerFit, layerAlign),
               ),
           ],
         ),
+      ),
+    );
+  }
+
+  Widget _buildGarmentLayer(
+    ConfiguratorOption option,
+    ConfiguratorTemplate? template,
+    ImageProvider? fabricProvider,
+    BoxFit fit,
+    Alignment alignment,
+  ) {
+    final child = template == null
+        ? ConfiguratorOptionImage(
+            option: option,
+            tintColor: null,
+            fit: fit,
+            alignment: alignment,
+          )
+        : FabricTexturedGarmentLayer(
+            option: option,
+            template: template,
+            primaryColour: state.primaryColour,
+            accentColour: state.accentColour,
+            fabricProvider: fabricProvider,
+            fit: fit,
+            alignment: alignment,
+          );
+    return LayoutBuilder(
+      builder: (context, constraints) => Transform.translate(
+        offset: Offset(
+          constraints.maxWidth * option.layerOffsetX,
+          constraints.maxHeight * option.layerOffsetY,
+        ),
+        child: Transform.scale(scale: option.layerScale, child: child),
       ),
     );
   }
