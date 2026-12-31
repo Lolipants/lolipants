@@ -34,8 +34,16 @@ const RESOURCES = [
   "design-catalog",
   "wedding-dresses",
   "accessories",
+  "configurator_templates",
+  "configurator_slots",
   "configurator_options",
 ];
+
+const CONFIGURATOR_RESOURCES = new Set<string>([
+  "configurator_templates",
+  "configurator_slots",
+  "configurator_options",
+]);
 
 const UPLOADABLE_RESOURCES = new Set([
   "design-catalog",
@@ -48,6 +56,7 @@ const MAX_ADMIN_IMAGE_BYTES = 8 * 1024 * 1024;
 
 const DESIGN_CATALOG_GARMENT_OPTIONS = [
   "abaya",
+  "blouse",
   "dress",
   "skirt",
   "pants",
@@ -92,8 +101,12 @@ type CmsFormState = {
   genderLane: "women" | "men";
   sortOrder: string;
   slotId: string;
+  templateId: string;
+  slotKey: string;
   optionKey: string;
   metadataJson: string;
+  regionTag: string;
+  requiredSlotKeysJson: string;
   imageUrl: string;
   isActive: boolean;
 };
@@ -108,8 +121,12 @@ const emptyForm: CmsFormState = {
   genderLane: "women",
   sortOrder: "",
   slotId: "",
+  templateId: "",
+  slotKey: "",
   optionKey: "",
   metadataJson: "",
+  regionTag: "women",
+  requiredSlotKeysJson: "",
   imageUrl: "",
   isActive: true,
 };
@@ -119,6 +136,7 @@ export default function AdminCmsPage() {
   const [resource, setResource] = useState(RESOURCES[0]);
   const [rows, setRows] = useState<Record<string, unknown>[]>([]);
   const [slots, setSlots] = useState<Record<string, unknown>[]>([]);
+  const [templates, setTemplates] = useState<Record<string, unknown>[]>([]);
   const [mannequins, setMannequins] =
     useState<MannequinDef[]>(fallbackMannequins);
   const [error, setError] = useState("");
@@ -130,7 +148,7 @@ export default function AdminCmsPage() {
   const load = useCallback(() => {
     setError("");
     const request =
-      resource === "configurator_options"
+      CONFIGURATOR_RESOURCES.has(resource)
         ? adminApi.listConfigurator(resource)
         : adminApi.listCms(resource);
     request
@@ -157,13 +175,19 @@ export default function AdminCmsPage() {
   }, [t]);
 
   useEffect(() => {
-    if (resource !== "configurator_options") {
+    if (!CONFIGURATOR_RESOURCES.has(resource)) {
       setSlots([]);
+      setTemplates([]);
       return;
     }
-    adminApi
-      .listConfigurator("configurator_slots")
-      .then(setSlots)
+    Promise.all([
+      adminApi.listConfigurator("configurator_slots"),
+      adminApi.listConfigurator("configurator_templates"),
+    ])
+      .then(([nextSlots, nextTemplates]) => {
+        setSlots(nextSlots);
+        setTemplates(nextTemplates);
+      })
       .catch((e: { message?: string }) =>
         setError(e.message ?? t("admin.cms.slotsLoadError")),
       );
@@ -231,17 +255,18 @@ export default function AdminCmsPage() {
         setError(t("admin.cms.confirmImageBeforeSave"));
         return;
       }
+      const isConfiguratorResource = CONFIGURATOR_RESOURCES.has(resource);
       const body =
-        resource === "configurator_options"
-          ? configuratorBody({ ...form, imageUrl })
+        isConfiguratorResource
+          ? configuratorBody(resource, { ...form, imageUrl })
           : cmsBody(resource, { ...form, imageUrl });
       if (form.id) {
-        if (resource === "configurator_options") {
+        if (isConfiguratorResource) {
           await adminApi.updateConfigurator(resource, form.id, body);
         } else {
           await adminApi.updateCms(resource, form.id, body);
         }
-      } else if (resource === "configurator_options") {
+      } else if (isConfiguratorResource) {
         await adminApi.createConfigurator(resource, body);
       } else {
         await adminApi.createCms(resource, body);
@@ -256,7 +281,7 @@ export default function AdminCmsPage() {
   async function removeSelected() {
     if (!form.id || !confirm(t("admin.cms.deleteConfirm").replace("{id}", form.id))) return;
     try {
-      if (resource === "configurator_options") {
+      if (CONFIGURATOR_RESOURCES.has(resource)) {
         await adminApi.deleteConfigurator(resource, form.id);
       } else {
         await adminApi.deleteCms(resource, form.id);
@@ -278,16 +303,20 @@ export default function AdminCmsPage() {
     ]);
     setForm({
       id: String(row.id ?? ""),
-      labelEn: String(row.label_en ?? row.name_en ?? row.labelEn ?? ""),
-      labelAr: String(row.label_ar ?? row.name_ar ?? row.labelAr ?? ""),
+      labelEn: String(row.label_en ?? row.name_en ?? row.title_en ?? row.labelEn ?? ""),
+      labelAr: String(row.label_ar ?? row.name_ar ?? row.title_ar ?? row.labelAr ?? ""),
       name: String(row.name ?? row.name_en ?? ""),
       category: String(row.category ?? row.section_title ?? ""),
       garmentType: String(row.garment_type ?? ""),
       genderLane: lane,
       sortOrder: String(row.sort_order ?? ""),
       slotId: String(row.slot_id ?? ""),
+      templateId: String(row.template_id ?? ""),
+      slotKey: String(row.slot_key ?? ""),
       optionKey: String(row.option_key ?? ""),
       metadataJson: String(row.metadata_json ?? ""),
+      regionTag: String(row.region_tag ?? "women"),
+      requiredSlotKeysJson: String(row.required_slot_keys ?? ""),
       imageUrl: String(row.image_url ?? row.asset_url ?? ""),
       isActive: row.is_active === 0 || row.isActive === false ? false : true,
     });
@@ -311,7 +340,10 @@ export default function AdminCmsPage() {
           <Button
             key={r}
             type="button"
-            onClick={() => setResource(r)}
+            onClick={() => {
+              setResource(r);
+              resetForm();
+            }}
             variant={resource === r ? "primary" : "secondary"}
           >
             {t(`admin.cms.resources.${r}`, r)}
@@ -321,26 +353,54 @@ export default function AdminCmsPage() {
       </Panel>
       <Panel className="mb-6 grid gap-5 lg:grid-cols-[minmax(0,1fr)_420px]">
         <div className="grid gap-3 md:grid-cols-2">
-          <Input placeholder={t("admin.cms.labelEn")} value={form.labelEn} onChange={(e) => updateForm({ labelEn: e.target.value })} />
-          <Input placeholder={t("admin.cms.labelAr")} value={form.labelAr} onChange={(e) => updateForm({ labelAr: e.target.value })} />
+          <Input placeholder={resource === "configurator_templates" ? t("admin.cms.templateNameEn") : t("admin.cms.labelEn")} value={form.labelEn} onChange={(e) => updateForm({ labelEn: e.target.value })} />
+          <Input placeholder={resource === "configurator_templates" ? t("admin.cms.templateNameAr") : t("admin.cms.labelAr")} value={form.labelAr} onChange={(e) => updateForm({ labelAr: e.target.value })} />
           {resource === "configurator_options" ? (
             <>
               <Select value={form.slotId} onChange={(e) => updateForm({ slotId: e.target.value })}>
                 <option value="">{t("admin.cms.selectSlot")}</option>
                 {slots.map((slot) => (
                   <option key={String(slot.id)} value={String(slot.id)}>
-                    {String(slot.title_en ?? slot.slot_key ?? slot.id)}
+                    {String(
+                      templates.find((template) => template.id === slot.template_id)?.name_en ??
+                        String(slot.template_id ?? ""),
+                    )} — {String(slot.title_en ?? slot.slot_key ?? slot.id)}
                   </option>
                 ))}
               </Select>
               <Input placeholder={t("admin.cms.optionKey")} value={form.optionKey} onChange={(e) => updateForm({ optionKey: e.target.value })} />
               <Textarea placeholder={t("admin.cms.metadataJson")} value={form.metadataJson} onChange={(e) => updateForm({ metadataJson: e.target.value })} className="min-h-24 md:col-span-2" />
             </>
+          ) : resource === "configurator_slots" ? (
+            <>
+              <Select value={form.templateId} onChange={(e) => updateForm({ templateId: e.target.value })}>
+                <option value="">{t("admin.cms.selectTemplate")}</option>
+                {templates.map((template) => (
+                  <option key={String(template.id)} value={String(template.id)}>
+                    {String(template.name_en ?? template.id)}
+                  </option>
+                ))}
+              </Select>
+              <Input placeholder={t("admin.cms.slotKey")} value={form.slotKey} onChange={(e) => updateForm({ slotKey: e.target.value })} />
+            </>
+          ) : resource === "configurator_templates" ? (
+            <>
+              <Input placeholder={t("admin.cms.garmentType")} value={form.garmentType} onChange={(e) => updateForm({ garmentType: e.target.value })} />
+              <Input placeholder={t("admin.cms.regionTag")} value={form.regionTag} onChange={(e) => updateForm({ regionTag: e.target.value })} />
+              <Textarea placeholder={t("admin.cms.requiredSlotKeys")} value={form.requiredSlotKeysJson} onChange={(e) => updateForm({ requiredSlotKeysJson: e.target.value })} className="min-h-24 md:col-span-2" />
+            </>
           ) : resource === "design-catalog" ? (
             <>
               <Select
                 value={form.garmentType}
-                onChange={(e) => updateForm({ garmentType: e.target.value, name: e.target.value, ...(e.target.value === "blouse" ? { genderLane: "women" } : {}) })}
+                onChange={(e) => {
+                  const garmentType = e.target.value;
+                  updateForm({
+                    garmentType,
+                    name: garmentType,
+                    ...(garmentType === "blouse" ? { genderLane: "women" } : {}),
+                  });
+                }}
               >
                 <option value="">{t("admin.cms.selectGarmentType")}</option>
                 {DESIGN_CATALOG_GARMENT_OPTIONS.map((g) => (
@@ -373,10 +433,12 @@ export default function AdminCmsPage() {
               <Input placeholder={t("admin.cms.category")} value={form.category} onChange={(e) => updateForm({ category: e.target.value })} />
             </>
           )}
-          <Select value={form.genderLane} onChange={(e) => updateForm({ genderLane: e.target.value as "women" | "men" })}>
-            <option value="women">{t("admin.cms.women")}</option>
-            <option value="men">{t("admin.cms.men")}</option>
-          </Select>
+          {!CONFIGURATOR_RESOURCES.has(resource) && (
+            <Select value={form.genderLane} onChange={(e) => updateForm({ genderLane: e.target.value as "women" | "men" })}>
+              <option value="women">{t("admin.cms.women")}</option>
+              <option value="men">{t("admin.cms.men")}</option>
+            </Select>
+          )}
           <Input placeholder={t("admin.cms.sortOrder")} value={form.sortOrder} onChange={(e) => updateForm({ sortOrder: e.target.value })} />
           <CheckboxField label={t("common.active")} checked={form.isActive} onChange={(checked) => updateForm({ isActive: checked })} />
           <div className="flex flex-wrap gap-2 md:col-span-2">
@@ -433,7 +495,7 @@ export default function AdminCmsPage() {
         ]}
         rows={rows.map((r) => ({
           id: r.id,
-          label: r.label_en ?? r.name_en ?? r.labelEn,
+          label: r.label_en ?? r.name_en ?? r.title_en ?? r.labelEn,
           asset: (r.image_url ?? r.asset_url) ? "yes" : "no",
           active: r.is_active ?? r.isActive ? "yes" : "no",
         }))}
@@ -484,16 +546,38 @@ function cmsBody(resource: string, form: CmsFormState): Record<string, unknown> 
   }
 }
 
-function configuratorBody(form: CmsFormState): Record<string, unknown> {
+function configuratorBody(resource: string, form: CmsFormState): Record<string, unknown> {
   const sortOrder = Number.parseInt(form.sortOrder, 10);
+  const base = {
+    is_active: form.isActive ? 1 : 0,
+    ...(Number.isFinite(sortOrder) ? { sort_order: sortOrder } : {}),
+  };
+  if (resource === "configurator_templates") {
+    return {
+      ...base,
+      name_en: form.labelEn,
+      name_ar: form.labelAr,
+      garment_type: form.garmentType,
+      region_tag: form.regionTag,
+      required_slot_keys: form.requiredSlotKeysJson.trim() || null,
+    };
+  }
+  if (resource === "configurator_slots") {
+    return {
+      ...base,
+      template_id: form.templateId,
+      slot_key: form.slotKey,
+      title_en: form.labelEn,
+      title_ar: form.labelAr,
+    };
+  }
   return {
+    ...base,
     slot_id: form.slotId,
     option_key: form.optionKey,
     label_en: form.labelEn,
     label_ar: form.labelAr,
     asset_url: form.imageUrl,
     metadata_json: form.metadataJson,
-    is_active: form.isActive ? 1 : 0,
-    ...(Number.isFinite(sortOrder) ? { sort_order: sortOrder } : {}),
   };
 }
