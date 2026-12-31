@@ -402,7 +402,7 @@ export const messages = {
     },
     garments: {
       thobe: "Thobe",
-      abaya: "Abaya",
+      abaya: "Abaya", blouse: "Blouse",
       dress: "Dress",
       pants: "Pants",
       trousers: "Trousers",
@@ -844,7 +844,7 @@ export const messages = {
     },
     garments: {
       thobe: "ثوب",
-      abaya: "عباية",
+      abaya: "عباية", blouse: "بلوزة",
       dress: "فستان",
       pants: "بنطال",
       trousers: "بنطال",
