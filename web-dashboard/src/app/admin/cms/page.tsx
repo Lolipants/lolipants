@@ -340,7 +340,7 @@ export default function AdminCmsPage() {
             <>
               <Select
                 value={form.garmentType}
-                onChange={(e) => updateForm({ garmentType: e.target.value, name: e.target.value })}
+                onChange={(e) => updateForm({ garmentType: e.target.value, name: e.target.value, ...(e.target.value === "blouse" ? { genderLane: "women" } : {}) })}
               >
                 <option value="">{t("admin.cms.selectGarmentType")}</option>
                 {DESIGN_CATALOG_GARMENT_OPTIONS.map((g) => (
